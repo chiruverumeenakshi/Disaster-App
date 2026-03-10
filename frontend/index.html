@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Disaster Emergency App</title>
+</head>
+
+<body>
+
+<h2>Disaster Emergency SOS</h2>
+
+<input type="text" id="name" placeholder="Enter your name">
+
+<br><br>
+
+<button onclick="sendSOS()">SEND SOS</button>
+
+<script>
+
+function sendSOS(){
+
+let name = document.getElementById("name").value;
+
+if(name === ""){
+alert("Please enter your name");
+return;
+}
+
+navigator.geolocation.getCurrentPosition(
+
+function(position){
+
+let data = {
+
+name: name,
+latitude: position.coords.latitude,
+longitude: position.coords.longitude,
+message: "Emergency Help Needed"
+
+};
+
+fetch("http://localhost:5000/api/sos",{
+
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body: JSON.stringify(data)
+
+})
+.then(res=>res.json())
+.then(data=>alert(data.message));
+
+},
+
+function(){
+alert("Location access denied");
+}
+
+);
+
+}
+
+</script>
+
+</body>
+</html>

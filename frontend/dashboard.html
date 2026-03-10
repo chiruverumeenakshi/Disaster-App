@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Rescue Team Dashboard</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+
+body{
+font-family: Arial;
+}
+
+#map{
+height:500px;
+width:100%;
+margin-top:10px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h2>Rescue Team Dashboard</h2>
+
+<h3>Total SOS Alerts: <span id="count">0</span></h3>
+
+<div id="map"></div>
+
+<h3>Latest SOS Requests</h3>
+
+<ul id="sosList"></ul>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+<script>
+
+/* create map */
+
+var map = L.map('map').setView([20.5937,78.9629],7);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+maxZoom:19
+}).addTo(map);
+
+
+/* layers */
+
+let markerLayer = L.layerGroup().addTo(map);
+let hospitalLayer = L.layerGroup().addTo(map);
+let heatLayer;
+
+let lastCount = 0;
+
+
+/* hospital icon */
+
+var hospitalIcon = L.icon({
+iconUrl:"https://cdn-icons-png.flaticon.com/512/1484/1484841.png",
+iconSize:[30,30]
+});
+
+
+/* ambulance icon */
+
+var ambulanceIcon = L.icon({
+iconUrl:"https://cdn-icons-png.flaticon.com/512/2967/2967350.png",
+iconSize:[35,35]
+});
+
+
+
+
+/* load SOS data */
+
+function loadSOS(){
+
+fetch("http://localhost:5000/api/sos")
+
+.then(res=>res.json())
+
+.then(data=>{
+
+data.reverse();
+
+document.getElementById("count").innerText = data.length;
+
+let latestData = data.slice(0,5);
+
+if(data.length > lastCount){
+alert("🚨 New SOS Alert Received!");
+}
+
+lastCount = data.length;
+
+markerLayer.clearLayers();
+hospitalLayer.clearLayers();
+
+if(heatLayer){
+map.removeLayer(heatLayer);
+}
+
+let list = document.getElementById("sosList");
+list.innerHTML="";
+
+let heatData = [];
+
+
+/* loop through SOS */
+
+latestData.forEach(sos=>{
+
+let lat = parseFloat(sos.latitude);
+let lon = parseFloat(sos.longitude);
+
+
+/* heatmap data */
+
+heatData.push([lat, lon, 1]);
+
+
+/* victim marker */
+
+L.marker([lat,lon])
+.addTo(markerLayer)
+.bindPopup(
+"📍 Victim Location<br>" +
+"Name: " + sos.name + "<br>" +
+"Message: " + sos.message
+);
+
+/* ambulance marker */
+
+var ambulanceMarker = L.marker([lat+0.01,lon+0.01],{icon:ambulanceIcon})
+.addTo(map)
+.bindPopup("🚑 Nearest Ambulance");
+/* SOS list */
+
+let item = document.createElement("li");
+item.innerText = sos.name + " - " + sos.message;
+list.appendChild(item);
+
+
+/* find nearby hospitals */
+
+fetch(`https://nominatim.openstreetmap.org/search?format=json&q=hospital&limit=5&viewbox=${lon-0.1},${lat+0.1},${lon+0.1},${lat-0.1}&bounded=1`,{
+headers:{
+"User-Agent":"disaster-app"
+}
+})
+
+.then(res=>res.json())
+
+.then(hospitals=>{
+
+hospitals.forEach(h=>{
+
+let hLat = parseFloat(h.lat);
+let hLon = parseFloat(h.lon);
+
+L.marker([hLat,hLon],{icon:hospitalIcon})
+.addTo(hospitalLayer)
+.bindPopup("🏥 Hospital<br>"+h.display_name);
+
+});
+
+});
+
+});
+
+
+/* heatmap layer */
+
+heatLayer = L.heatLayer(heatData,{
+radius:60,
+blur:40
+}).addTo(map);
+
+});
+
+}
+
+
+/* ambulance movement simulation */
+
+function moveAmbulance(){
+
+let lat = ambulanceMarker.getLatLng().lat;
+let lon = ambulanceMarker.getLatLng().lng;
+
+lat = lat + (Math.random()-0.5)*0.01;
+lon = lon + (Math.random()-0.5)*0.01;
+
+ambulanceMarker.setLatLng([lat,lon]);
+
+}
+
+setInterval(moveAmbulance,3000);
+
+
+/* initial load */
+
+loadSOS();
+
+setInterval(loadSOS,10000);
+
+</script>
+
+</body>
+
+</html>
