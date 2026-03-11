@@ -54,20 +54,19 @@ maxZoom:19
 
 let markerLayer = L.layerGroup().addTo(map);
 let hospitalLayer = L.layerGroup().addTo(map);
+let ambulanceLayer = L.layerGroup().addTo(map);
+
 let heatLayer;
 
 let lastCount = 0;
 
 
-/* hospital icon */
+/* icons */
 
 var hospitalIcon = L.icon({
 iconUrl:"https://cdn-icons-png.flaticon.com/512/1484/1484841.png",
-iconSize:[30,30]
+iconSize:[28,28]
 });
-
-
-/* ambulance icon */
 
 var ambulanceIcon = L.icon({
 iconUrl:"https://cdn-icons-png.flaticon.com/512/2967/2967350.png",
@@ -75,9 +74,6 @@ iconSize:[35,35]
 });
 
 
-
-
-/* load SOS data */
 
 function loadSOS(){
 
@@ -101,6 +97,7 @@ lastCount = data.length;
 
 markerLayer.clearLayers();
 hospitalLayer.clearLayers();
+ambulanceLayer.clearLayers();
 
 if(heatLayer){
 map.removeLayer(heatLayer);
@@ -120,40 +117,39 @@ let lat = parseFloat(sos.latitude);
 let lon = parseFloat(sos.longitude);
 
 
-/* heatmap data */
-
-heatData.push([lat, lon, 1]);
-
-
 /* victim marker */
 
 L.marker([lat,lon])
 .addTo(markerLayer)
 .bindPopup(
 "📍 Victim Location<br>" +
-"Name: " + sos.name + "<br>" +
-"Message: " + sos.message
+"Name: "+sos.name+"<br>"+
+"Message: "+sos.message
 );
+
 
 /* ambulance marker */
 
-var ambulanceMarker = L.marker([lat+0.01,lon+0.01],{icon:ambulanceIcon})
-.addTo(map)
+L.marker([lat+0.01,lon+0.01],{icon:ambulanceIcon})
+.addTo(ambulanceLayer)
 .bindPopup("🚑 Nearest Ambulance");
+
+
+/* heatmap data */
+
+heatData.push([lat,lon,1]);
+
+
 /* SOS list */
 
-let item = document.createElement("li");
-item.innerText = sos.name + " - " + sos.message;
+let item=document.createElement("li");
+item.innerText=sos.name+" - "+sos.message;
 list.appendChild(item);
 
 
-/* find nearby hospitals */
+/* hospital search */
 
-fetch(`https://nominatim.openstreetmap.org/search?format=json&q=hospital&limit=5&viewbox=${lon-0.1},${lat+0.1},${lon+0.1},${lat-0.1}&bounded=1`,{
-headers:{
-"User-Agent":"disaster-app"
-}
-})
+fetch(`https://nominatim.openstreetmap.org/search?format=json&q=hospital&limit=5&lat=${lat}&lon=${lon}`)
 
 .then(res=>res.json())
 
@@ -161,12 +157,12 @@ headers:{
 
 hospitals.forEach(h=>{
 
-let hLat = parseFloat(h.lat);
-let hLon = parseFloat(h.lon);
+let hLat=parseFloat(h.lat);
+let hLon=parseFloat(h.lon);
 
 L.marker([hLat,hLon],{icon:hospitalIcon})
 .addTo(hospitalLayer)
-.bindPopup("🏥 Hospital<br>"+h.display_name);
+.bindPopup("🏥 "+h.display_name);
 
 });
 
@@ -175,9 +171,9 @@ L.marker([hLat,hLon],{icon:hospitalIcon})
 });
 
 
-/* heatmap layer */
+/* heatmap */
 
-heatLayer = L.heatLayer(heatData,{
+heatLayer=L.heatLayer(heatData,{
 radius:60,
 blur:40
 }).addTo(map);
@@ -187,24 +183,7 @@ blur:40
 }
 
 
-/* ambulance movement simulation */
-
-function moveAmbulance(){
-
-let lat = ambulanceMarker.getLatLng().lat;
-let lon = ambulanceMarker.getLatLng().lng;
-
-lat = lat + (Math.random()-0.5)*0.01;
-lon = lon + (Math.random()-0.5)*0.01;
-
-ambulanceMarker.setLatLng([lat,lon]);
-
-}
-
-setInterval(moveAmbulance,3000);
-
-
-/* initial load */
+/* auto refresh */
 
 loadSOS();
 
